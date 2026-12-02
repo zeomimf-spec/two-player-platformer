@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10121c">
+  <meta name="description" content="在星岩峡谷两端出发，与你的搭档在中央会合。">
+  <title>星岩会师</title>
+  <link rel="stylesheet" href="app.css">
+  <script defer src="game.js"></script>
+  <script defer src="scene.js"></script>
+  <script defer src="vendor/mqtt.min.js"></script>
+  <script defer src="room.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-head">
+    <a class="wordmark" href="./">
+      <span class="brand-mark" aria-hidden="true"><i></i></span>
+      <span>星岩会师</span>
+    </a>
+    <div class="head-actions">
+      <span id="connection" class="connection"></span>
+      <button id="leave" class="button button-quiet button-small" type="button" data-leave hidden>退出房间</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <section id="home" class="home" aria-labelledby="home-title">
+      <div class="hero">
+        <div class="cover" aria-hidden="true">
+          <div class="cover-stars"></div>
+          <div class="cover-moon"></div>
+          <div class="cover-ridge cover-ridge-back"></div>
+          <div class="cover-ridge cover-ridge-front"></div>
+          <div class="cover-bridge"></div>
+          <div class="cover-portal"><i></i></div>
+          <div class="cover-bot cover-bot-a"><i></i><b></b></div>
+          <div class="cover-bot cover-bot-b"><i></i><b></b></div>
+        </div>
+        <div class="hero-body">
+          <p class="eyebrow"><span></span> 双人合作闯关</p>
+          <h1 id="home-title">星岩<span>会师</span></h1>
+          <p class="hero-description">从峡谷的两端出发。跳过断崖，拾起装备，在中央和搭档一起击败守关者。</p>
+          <div class="hero-actions">
+            <button id="create" class="button button-primary" type="button"><span>创建房间</span><span aria-hidden="true">↗</span></button>
+            <button id="practice" class="button button-secondary" type="button">单人练习</button>
+          </div>
+          <p class="hero-help">分享专属链接，搭档免登录加入 <small class="req">R1–R4</small></p>
+        </div>
+        <div class="cover-caption"><span class="map-key" aria-hidden="true"></span> 星岩峡谷</div>
+      </div>
+      <div class="briefing" aria-label="关卡路线">
+        <div class="briefing-stop briefing-a"><span class="seat-chip">A</span><div><strong>西侧起点</strong><span>沿琥珀岩脊向右</span></div></div>
+        <div class="briefing-line" aria-hidden="true"></div>
+        <div class="briefing-stop briefing-center"><span class="seat-chip">✧</span><div><strong>中央守关区</strong><span>两人到齐开启战斗</span></div></div>
+        <div class="briefing-line" aria-hidden="true"></div>
+        <div class="briefing-stop briefing-b"><span class="seat-chip">B</span><div><strong>东侧起点</strong><span>沿青晶步道向左</span></div></div>
+      </div>
+    </section>
+
+    <section id="waiting" class="waiting" aria-labelledby="waiting-title" hidden>
+      <div class="waiting-panel">
+        <p class="eyebrow"><span></span> 等待搭档</p>
+        <h1 id="waiting-title">邀请好友加入</h1>
+        <p class="waiting-description">把链接发给搭档。两人到齐后自动进入星岩峡谷。</p>
+        <div class="waiting-seats">
+          <div class="waiting-seat briefing-a"><span class="seat-chip">A</span><strong>你</strong><span>已就位</span></div>
+          <div class="waiting-seat briefing-b"><span class="seat-chip">B</span><strong>搭档</strong><span>等待加入</span></div>
+        </div>
+        <label class="invite-label" for="invite-url">邀请链接 <small class="req">R3–R4</small></label>
+        <div class="invite-field">
+          <input id="invite-url" type="text" readonly spellcheck="false" inputmode="none" aria-label="邀请链接">
+          <button id="copy" class="button button-primary" type="button">复制</button>
+        </div>
+        <p id="room-id" class="room-id"></p>
+        <div class="waiting-actions">
+          <button id="share" type="button" class="button button-secondary">分享邀请</button>
+          <button data-leave type="button" class="button button-quiet">返回首页</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="play" class="play" aria-label="游戏画面" hidden>
+      <div class="play-heading">
+        <h1 id="play-title">星岩峡谷</h1>
+        <p id="progress" class="progress"></p>
+      </div>
+      <div class="arena">
+        <canvas id="canvas" aria-label="星岩峡谷游戏场景" width="1120" height="600"></canvas>
+        <div class="hud" aria-label="两名玩家状态">
+          <div id="hud-a" class="hud-chip hud-a">玩家 A</div>
+          <div id="boss-hud" class="boss-hud" hidden></div>
+          <div id="hud-b" class="hud-chip hud-b">玩家 B</div>
+        </div>
+        <p id="game-message" class="game-message" role="status" hidden></p>
+        <span id="rotate-tip" class="rotate-tip">建议横屏游玩</span>
+        <div class="arena-controls" aria-label="触屏控制">
+          <div class="control-pack">
+            <button class="touch-button" data-control="left" type="button" aria-label="左移"><span aria-hidden="true">←</span></button>
+            <button class="touch-button" data-control="right" type="button" aria-label="右移"><span aria-hidden="true">→</span></button>
+          </div>
+          <div class="control-pack">
+            <button class="touch-button jump-control" data-control="jump" type="button" aria-label="跳跃"><span aria-hidden="true">↑</span><span>跳跃</span></button>
+            <button class="touch-button attack-control" data-control="attack" type="button" aria-label="攻击"><span aria-hidden="true">✦</span><span>攻击</span></button>
+          </div>
+        </div>
+        <section id="result" class="result" role="dialog" aria-labelledby="result-title" hidden>
+          <div class="result-panel">
+            <span class="result-mark" aria-hidden="true">✦</span>
+            <h2 id="result-title">会师成功</h2>
+            <p id="result-body">你们击败了星岩守关者。</p>
+            <button class="button button-primary" type="button" data-leave>返回首页</button>
+          </div>
+        </section>
+      </div>
+      <div class="play-footer">
+        <p class="keyboard-help"><kbd>←</kbd> <kbd>→</kbd> 移动 <kbd>空格</kbd> 跳跃 <kbd>J</kbd> 攻击 <small class="req">R10–R13</small></p>
+        <details class="notes">
+          <summary>原型说明</summary>
+          <div class="notes-panel">
+            <p>暂定 5 秒复活。变大持续 10 秒，武器升级保留到本局结束。<small class="req">R16–R17 · R26–R27</small></p>
+            <p>断线角色会停在原地。跨网试玩使用临时加密房间，邀请有效期最长 1 小时，通关结果保留 10 分钟。<small class="req">R6 · R28–R32</small></p>
+            <p>下方操作可用于查看倒下与断线恢复的表现。<small class="req">R25–R30</small></p>
+            <div class="notes-actions">
+              <button type="button" class="button button-quiet button-small" data-sim="down">模拟倒下</button>
+              <button type="button" class="button button-quiet button-small" data-sim="offline">模拟断线</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <noscript><p class="status">请启用浏览器中的 JavaScript 后重新打开游戏。</p></noscript>
+  </main>
+</body>
+</html>
